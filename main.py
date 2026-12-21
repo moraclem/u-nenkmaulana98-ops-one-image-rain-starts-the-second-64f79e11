@@ -376,24 +376,62 @@ def laundry(cv):
     clothespin(cv, x0 + 12, y0)
     clothespin(cv, x1 - 18, y1)
 
-    # wet spots: the first drops have already found the white shirt.
-    # Irregular soaked blotches with a drip tail -- never neat circles.
-    spots = [(512, 516, 44), (586, 466, 32), (552, 610, 50), (472, 640, 28),
-             (616, 562, 26)]
+    # wet spots: water wicking through cotton. Each blotch is one
+    # wobbly-edged shape in nested translucent layers -- a faint wide
+    # halo where the damp has crept, darker toward the soaked middle,
+    # with a slightly darker rim where wet meets dry. The outline
+    # bulges sideways along the weave and sags a little at the bottom;
+    # there is deliberately no stem or streak hanging off it, because
+    # a circle on a stick reads as a mushroom, not as wet cloth.
+    spots = [(512, 516, 30), (588, 468, 21), (554, 608, 34), (474, 640, 19),
+             (614, 558, 17)]
     for sx, sy, sr in spots:
-        for k in range(16):
+        # one irregular radius profile, reused by every layer so the
+        # blotch keeps a single coherent, ragged silhouette
+        profile = []
+        for k in range(22):
+            a = k / 22 * 2 * math.pi
+            wobble = (1.0 + 0.17 * math.sin(a * 3 + sx * 0.11)
+                      + 0.10 * math.sin(a * 5 + sy * 0.07)
+                      + rng.uniform(-0.06, 0.06))
+            # damp creeps furthest sideways and sags below centre
+            reach = wobble * (1.0 + 0.13 * abs(math.cos(a))
+                              + 0.10 * max(0.0, math.sin(a)))
+            profile.append((a, reach))
+        layers = [(1.16, (168, 190, 218), 0.13),
+                  (0.94, (152, 178, 210), 0.18),
+                  (0.66, (138, 166, 202), 0.22),
+                  (0.40, (126, 156, 196), 0.26)]
+        for scale, colour, alpha in layers:
+            pts = [(sx + sr * scale * reach * math.cos(a),
+                    sy + sr * scale * reach * math.sin(a) * 0.84)
+                   for a, reach in profile]
+            cv.polygon(pts, colour, alpha=alpha)
+        # darker wet rim tracing the ragged outer edge
+        rim = [(sx + sr * 1.12 * reach * math.cos(a),
+                sy + sr * 1.12 * reach * math.sin(a) * 0.84)
+               for a, reach in profile]
+        cv.polyline(rim + [rim[0]], 2.5, (116, 148, 190), alpha=0.20)
+        # short wicking tendrils crawling sideways from the edge,
+        # tapering into the dry cloth -- horizontal, never a drip stem
+        for side in (-1, 1):
+            for j in range(3):
+                ty = sy + rng.uniform(-0.45, 0.55) * sr
+                tx = sx + side * sr * rng.uniform(0.95, 1.2)
+                cv.line(tx, ty, tx + side * sr * rng.uniform(0.35, 0.6),
+                        ty + rng.uniform(2, 9), rng.uniform(3.5, 6),
+                        (150, 176, 208), alpha=0.20)
+        # satellite speckles where stray drops landed near the blotch
+        for _ in range(7):
             a = rng.uniform(0, 6.28)
-            d = rng.uniform(0, sr * 0.62)
-            cv.ellipse(sx + d * math.cos(a),
-                       sy + d * math.sin(a) * 0.75 + rng.uniform(0, sr * 0.3),
-                       sr * rng.uniform(0.34, 0.62), sr * rng.uniform(0.26, 0.48),
-                       (156, 178, 208), alpha=0.36)
-        cv.ellipse(sx, sy + sr * 0.12, sr * 0.46, sr * 0.4,
-                    (134, 160, 196), alpha=0.42)
-        # faint soak streak running down from the blotch
-        cv.line(sx + rng.uniform(-6, 6), sy + sr * 0.3,
-                sx + rng.uniform(-10, 10), sy + sr * 1.45, sr * 0.2,
-                (150, 174, 206), alpha=0.3)
+            d = sr * rng.uniform(1.3, 1.75)
+            cv.ellipse(sx + d * math.cos(a), sy + d * math.sin(a) * 0.8,
+                       rng.uniform(3, 7), rng.uniform(2.5, 5),
+                       (146, 172, 206), alpha=0.38)
+    # two beads gathering on the shirt hem, about to fall
+    for bx, by in ((548, 690), (496, 694)):
+        cv.ellipse(bx, by, 6, 9, (128, 164, 206), alpha=0.75)
+        cv.ellipse(bx - 2, by - 3, 2, 3, (235, 246, 255), alpha=0.9)
 
     # --- small yellow towel near the owner's hand, last thing hung
     x0, x1 = 684, 772
@@ -402,8 +440,9 @@ def laundry(cv):
                (246, 196, 64), shade=0.18)
     cv.line(x0 + 8, y0 + 118, x1 - 10, y1 + 112, 12, (226, 140, 52), alpha=0.8)
     cv.line(x0 + 8, y0 + 134, x1 - 10, y1 + 128, 8, (226, 140, 52), alpha=0.6)
-    clothespin(cv, x0 + 8, y0)
-    # the second pin is still in her raised hand (drawn with the owner)
+    clothespin(cv, x1 - 16, y1)
+    # the towel's other pin is still in her raised hand (drawn with
+    # the owner), held up at the towel's near corner
 
 
 def owner(cv):
@@ -435,10 +474,11 @@ def owner(cv):
     for ang in (-0.9, -0.45, 0.0, 0.45):
         cv.line(596, 750, 596 + 44 * math.cos(ang + 2.6),
                 750 + 44 * math.sin(ang + 2.6), 11, skin)
-    # right arm raised to the line; forearm passes beside the cheek so
-    # the hand and the last pin stay visible against the towel
-    cv.line(896, 592, 806, 512, 48, dress)
-    cv.line(806, 512, 770, 392, 37, skin)
+    # right arm reaching up to the line, elbow dropped low and out so
+    # the forearm angles away from the face with clear sky between
+    # wrist and cheek -- the hand and pin must silhouette on their own
+    cv.line(896, 592, 728, 556, 48, dress)
+    cv.line(728, 556, 672, 384, 37, skin)
     # neck + head, tilted up at the cloud
     cv.polygon([(806, 512), (868, 508), (862, 578), (812, 580)], skin_sh)
     hx, hy = 838, 428
@@ -471,15 +511,17 @@ def owner(cv):
     # cheeks
     cv.ellipse(hx - 62, hy + 40, 24, 15, (246, 150, 128), alpha=0.55)
     cv.ellipse(hx + 58, hy + 38, 22, 14, (246, 150, 128), alpha=0.5)
-    # raised forearm + hand + the last pin, drawn over the cheek edge
-    # so the "caught mid-pin" story reads at thumbnail size
-    cv.line(798, 548, 756, 402, 36, skin)
-    cv.line(798, 548, 756, 402, 36, skin_sh, alpha=0.25)
-    cv.ellipse(752, 390, 30, 28, skin)
-    for ang in (-1.95, -1.5, -1.05):
-        cv.line(752, 382, 752 + 36 * math.cos(ang), 382 + 36 * math.sin(ang),
+    # raised forearm redrawn over the dress edge, ending well clear of
+    # the cheek: hand up at the towel's corner, red last pin held
+    # against the dark cloud so both read at thumbnail size. A soft
+    # shadow stroke on the forearm's underside keeps it off the towel.
+    cv.line(724, 552, 676, 392, 37, skin)
+    cv.line(732, 556, 686, 398, 13, skin_sh, alpha=0.45)
+    cv.ellipse(672, 378, 30, 28, skin)
+    for ang in (-2.25, -1.85, -1.45):
+        cv.line(668, 370, 668 + 36 * math.cos(ang), 370 + 36 * math.sin(ang),
                 11, skin)
-    clothespin(cv, 744, 348, color=(240, 96, 80))
+    clothespin(cv, 652, 332, color=(240, 96, 80))
     # one fat drop landing square on her nose tip
     drop(cv, hx - 14, hy + 18, 13)
 
@@ -568,7 +610,7 @@ def main():
     cv.vignette(0.20)
     # grain, then melted by a second blur into paint mottle: textured
     # like gouache, but compressible enough to stay under the 1 MiB gate
-    cv.grain(12)
+    cv.grain(11)
     cv.soft_blur()
     cv.soft_blur()
     os.makedirs("/output", exist_ok=True)
